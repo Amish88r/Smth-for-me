@@ -1,10 +1,10 @@
 // ===== Главные настройки сайта. Меняйте только этот файл. =====
 module.exports = {
   // Адрес сайта без слэша в конце. Он же печатается на каждой открытке.
-  url: 'https://example.com',
+  url: 'https://amish88r.github.io/Smth-for-me',
 
-  // Название сайта на трёх языках
-  name: { ru: 'Открытки дня', en: 'Card of the Day', de: 'Karte des Tages' },
+  // Название сайта на двух языках (русский и английский)
+  name: { ru: 'Открытки дня', en: 'Card of the Day' },
 
   // true — на сайт попадают только приметы с пометкой ok:true в data/facts.js
   onlyCheckedFacts: false,
@@ -20,7 +20,7 @@ module.exports = {
     slot3: ``,
   },
   // Пока кода рекламы нет — показывать на месте блоков пунктирные рамки (удобно при настройке)
-  adPlaceholders: false,
+  adPlaceholders: true,
   // Содержимое файла ads.txt (строку выдаёт рекламная сеть). Пусто = файл не создаётся.
   adsTxt: ``,
 };
