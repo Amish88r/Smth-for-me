@@ -63,14 +63,17 @@
   }
 
   function wrap(ctx, text, maxW) {
-    const words = String(text).split(/\s+/), lines = [];
-    let cur = '';
-    for (const w of words) {
-      const t = cur ? cur + ' ' + w : w;
-      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; }
-      else cur = t;
+    const paras = String(text).split('\n'), lines = [];
+    for (const para of paras) {
+      const words = para.trim().split(/\s+/).filter(Boolean);
+      let cur = '';
+      for (const w of words) {
+        const t = cur ? cur + ' ' + w : w;
+        if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; }
+        else cur = t;
+      }
+      if (cur) lines.push(cur);
     }
-    if (cur) lines.push(cur);
     return lines;
   }
 

@@ -37,6 +37,15 @@
   }
 
   function wishPool(t) {
+    const bank = D.wishes && D.wishes[lang];
+    if (bank) {
+      if (cat === 'today') {
+        const special = dayInfo.g && dayInfo.g[lang];
+        if (special && bank.holiday && bank.holiday.length) return bank.holiday.concat(bank.general || []);
+        return bank.general || t.wishes;
+      }
+      if (bank[cat] && bank[cat].length) return bank[cat];
+    }
     if (cat !== 'today' && t.wishesByCat && t.wishesByCat[cat]) return t.wishesByCat[cat];
     return t.wishes;
   }
@@ -90,8 +99,9 @@
     const sig = ($('signInput') && $('signInput').value) || '';
 
     imgs = []; titles = []; wishesUsed = [];
+    const dayOffset = pageDate.getMonth() * 31 + pageDate.getDate();
     C.TPL.forEach((tpl, i) => {
-      const w = pool[(i + pageDate.getDate() + wishShift) % pool.length];
+      const w = pool[(dayOffset + i + wishShift) % pool.length];
       const tt = cat === 'today' && i % 2 && !special
         ? (P.date || now.getHours() >= 12 ? t.day : t.morning)
         : title;
@@ -331,6 +341,7 @@
 
   function setFont(f) {
     document.documentElement.style.fontSize = f + 'px';
+    document.documentElement.dataset.font = String(f);
     document.querySelectorAll('#fontSeg button').forEach(b => b.classList.toggle('on', b.dataset.f == f));
     store('font', f);
   }

@@ -11,6 +11,7 @@ const TR = require('./data/translations.js');
 const C = require('./data/countries.js');
 const GREET = require('./data/greetings.js');
 const FACTS = require('./data/facts.js');
+const WISHES = require('./data/wishes.js');
 
 const OUT = path.join(__dirname, 'dist');
 const now = process.env.BUILD_DATE ? new Date(process.env.BUILD_DATE + 'T12:00:00Z') : new Date();
@@ -90,7 +91,7 @@ for (const mmdd of R.ALL) {
 }
 const facts = FACTS.filter(f => !cfg.onlyCheckedFacts || f.ok).map(({ c, ru, en }) => ({ c, ru, en }));
 const cmap = {}; for (const k of Object.keys(C)) if (Array.isArray(C[k]) && k.length === 2) cmap[k] = C[k];
-const DATA = { built: now.toISOString().slice(0, 10), days, names, c: cmap, facts };
+const DATA = { built: now.toISOString().slice(0, 10), days, names, c: cmap, facts, wishes: WISHES };
 
 /* ---------- 4. Страницы ---------- */
 const host = cfg.url.replace(/^https?:\/\//, '');
@@ -289,8 +290,9 @@ for (const lang of R.LANGS) {
   const shareDir = path.join(OUT, lang === 'ru' ? 'c' : `${lang}/c`);
   fs.mkdirSync(shareDir, { recursive: true });
 
+  const ogPool = (special && WISHES[lang].holiday) ? WISHES[lang].holiday : WISHES[lang].general;
   CARDS.TPL.forEach((tpl, i) => {
-    const wish = t.wishes[(i + now.getUTCDate()) % t.wishes.length];
+    const wish = ogPool[(i + now.getUTCDate()) % ogPool.length];
     const tt = i % 2 && !special ? t.morning : dayTitle;
     CARDS.drawCardToCanvas(ogCanvas, tpl, tt, wish, baseSeed * 13 + i * 7, badge, '', host);
     const buf = ogCanvas.toBuffer('image/jpeg', 90);
