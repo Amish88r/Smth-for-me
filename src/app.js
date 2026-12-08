@@ -775,17 +775,18 @@
     drawCenterBouquet(ctx, W / 2, 466, tpl);
 
     const hasSign = !!(signature && signature.trim());
-    let wfs = 58, wl;
+    let wfs = hasSign ? 54 : 58, wl;
     do {
       ctx.font = '700 ' + wfs + 'px Caveat';
       wl = wrap(ctx, '«' + wish + '»', 800);
       wfs -= 4;
-    } while (wl.length > 4 && wfs > 40);
-    const wlh = wfs + 14;
-    const bh = wl.length * wlh + 56;
-    const by = hasSign ? 616 : 638;
+    } while (wl.length > (hasSign ? 3 : 4) && wfs > 36);
+    const wlh = wfs + 12;
+    const signExtra = hasSign ? 66 : 0;
+    const bh = Math.min(340, wl.length * wlh + 52 + signExtra);
+    const by = hasSign ? Math.min(620, W - 126 - bh) : 632;
 
-    ctx.fillStyle = tpl.light ? 'rgba(255,253,247,.86)' : 'rgba(20,4,10,.42)';
+    ctx.fillStyle = tpl.light ? 'rgba(255,253,247,.88)' : 'rgba(20,4,10,.46)';
     rrect(ctx, 102, by, W - 204, bh, 34);
     ctx.fill();
     ctx.strokeStyle = tpl.light ? 'rgba(188,128,24,.58)' : 'rgba(255,216,96,.62)';
@@ -793,13 +794,22 @@
     ctx.stroke();
 
     ctx.fillStyle = tpl.light ? '#3d161f' : '#fff6d8';
-    const textStartY = by + (bh - (wl.length - 1) * wlh) / 2 + 2;
+    const wishAreaH = bh - signExtra;
+    const textStartY = by + (wishAreaH - (wl.length - 1) * wlh) / 2 + 4;
     wl.forEach((l, i) => ctx.fillText(l, W / 2, textStartY + i * wlh));
 
     if (hasSign) {
-      ctx.font = '700 48px Caveat';
-      ctx.fillStyle = tpl.light ? '#8c1432' : '#ffe38a';
-      ctx.fillText('— ' + signature.trim() + ' ❤️', W / 2, Math.min(W - 134, by + bh + 44));
+      const divY = by + wishAreaH - 6;
+      ctx.strokeStyle = tpl.light ? 'rgba(188,128,24,.4)' : 'rgba(255,216,96,.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - 180, divY);
+      ctx.lineTo(W / 2 + 180, divY);
+      ctx.stroke();
+
+      ctx.font = '700 46px Caveat';
+      ctx.fillStyle = tpl.light ? '#a31b42' : '#ffe38a';
+      ctx.fillText('— ' + signature.trim() + ' ❤️', W / 2, divY + 38);
     }
 
     ctx.font = '800 26px Nunito';
@@ -914,7 +924,7 @@
   };
 
   const M = {
-    whatsapp: { n: 'WhatsApp', cls: 'm-wa', u: (u, full, shortT) => `https://wa.me/?text=${full}` },
+    whatsapp: { n: 'WhatsApp', cls: 'm-wa', u: (u, full, shortT) => `https://api.whatsapp.com/send?text=${full}` },
     telegram: { n: 'Telegram', cls: 'm-tg', u: (u, full, shortT) => `https://t.me/share/url?url=${u}&text=${shortT}` },
     max: { n: 'MAX', cls: 'm-max', u: (u, full, shortT) => `https://max.ru/:share?text=${full}` },
     ok: { n: 'Одноклассники', cls: 'm-ok', u: (u, full, shortT) => `https://connect.ok.ru/offer?url=${u}&title=${shortT}` },
@@ -965,22 +975,33 @@
     showToast(T[lang].toastSaved);
   }
 
+  function makePngBlobPromise() {
+    return new Promise((res, rej) => {
+      const imgEl = new Image();
+      imgEl.onload = () => {
+        const tmp = document.createElement('canvas');
+        tmp.width = 1080; tmp.height = 1080;
+        tmp.getContext('2d').drawImage(imgEl, 0, 0);
+        tmp.toBlob(b => (b ? res(b) : rej(new Error('blob'))), 'image/png');
+      };
+      imgEl.onerror = rej;
+      imgEl.src = imgs[sel];
+    });
+  }
+
   async function copyPngToClipboard() {
     if (!navigator.clipboard || !window.ClipboardItem) return false;
     try {
-      const imgEl = new Image();
-      imgEl.src = imgs[sel];
-      await new Promise((res, rej) => { imgEl.onload = res; imgEl.onerror = rej; });
-      const tmp = document.createElement('canvas');
-      tmp.width = 1080; tmp.height = 1080;
-      tmp.getContext('2d').drawImage(imgEl, 0, 0);
-      const blob = await new Promise(res => tmp.toBlob(res, 'image/png'));
-      if (blob) {
+      // Передаём Promise внутрь ClipboardItem — так Safari не теряет user-gesture
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': makePngBlobPromise() })]);
+      return true;
+    } catch (e) {
+      try {
+        const blob = await makePngBlobPromise();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         return true;
-      }
-    } catch (e) { }
-    return false;
+      } catch (e2) { return false; }
+    }
   }
 
   async function copyImage() {
@@ -1004,32 +1025,20 @@
     }
   }
 
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+    (navigator.maxTouchPoints > 1 && /MacIntel/.test(navigator.platform || ''));
+
   function canNativeShareFile() {
     try {
-      return !!(currentFile && navigator.canShare && navigator.canShare({ files: [currentFile] }));
+      return !!(isMobile && currentFile && navigator.canShare && navigator.canShare({ files: [currentFile] }));
     } catch (e) { return false; }
   }
 
-  async function shareImage() {
-    if (canNativeShareFile()) {
-      try {
-        await navigator.share({
-          files: [currentFile],
-          title: titles[sel],
-          text: fullShareMessage(),
-        });
-        showToast(T[lang].toastShared);
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-      }
-    }
-    showModal();
-  }
-
   // Нажатие на любую кнопку мессенджера:
-  // на телефоне отправляем СРАЗУ картинку + полное поздравление + приглашение на сайт;
-  // на компьютере открываем мессенджер с текстом и копируем картинку в буфер (Ctrl+V).
+  // - На телефоне (iOS / Android): отправляем СРАЗУ картинку + полное поздравление + ссылку.
+  //   Если системный шаринг не сработал — автоматически открываем прямую ссылку мессенджера.
+  // - На компьютере (Mac / Windows): открываем сам мессенджер напрямую (не ломаный macOS Share Sheet!)
+  //   и параллельно копируем картинку в буфер обмена (⌘V / Ctrl+V).
   $('msgr').addEventListener('click', e => {
     const a = e.target.closest('a[data-m]');
     if (!a) return;
@@ -1040,7 +1049,9 @@
         files: [currentFile],
         title: titles[sel],
         text: fullShareMessage(),
-      }).then(() => showToast(T[lang].toastShared)).catch(() => { });
+      }).then(() => showToast(T[lang].toastShared)).catch(err => {
+        if (!err || err.name !== 'AbortError') window.open(a.href, '_blank', 'noopener');
+      });
       return;
     }
     if (k !== 'email') {
@@ -1076,15 +1087,28 @@
   $('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').classList.remove('show'); });
 
   let signTimer = null;
+  function applySignature(notify) {
+    const val = $('signInput').value;
+    store('sign', val);
+    clearTimeout(signTimer);
+    render(false);
+    if (notify) {
+      showToast(val.trim() ? T[lang].toastSigned : T[lang].toastSignCleared);
+      $('mainImg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
   $('signInput').addEventListener('input', () => {
     store('sign', $('signInput').value);
     clearTimeout(signTimer);
-    signTimer = setTimeout(() => render(false), 180);
+    signTimer = setTimeout(() => render(false), 120);
   });
+  $('signInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); applySignature(true); }
+  });
+  if ($('signOk')) $('signOk').onclick = () => applySignature(true);
   $('signClr').onclick = () => {
     $('signInput').value = '';
-    store('sign', '');
-    render(false);
+    applySignature(true);
   };
 
   $('holWrap').addEventListener('change', e => {

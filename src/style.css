@@ -395,9 +395,9 @@ h2.sub {
   color: var(--ink);
   margin-bottom: 7px;
 }
-.sign-row { display: flex; gap: 7px; }
+.sign-row { display: flex; gap: 7px; flex-wrap: wrap; }
 #signInput {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   border: 1.5px solid #d9cbb6;
   border-radius: 12px;
@@ -408,6 +408,20 @@ h2.sub {
   background: #fff;
 }
 #signInput:focus { border-color: var(--berry); }
+.sign-ok {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--berry);
+  color: #fff;
+  font-weight: 900;
+  font-size: 0.94rem;
+  padding: 10px 15px;
+  box-shadow: 0 3px 0 var(--berry-dark);
+  transition: transform 0.1s, background 0.15s;
+}
+.sign-ok:hover { background: var(--berry-dark); }
+.sign-ok:active { transform: translateY(2px); }
 .sign-clr {
   width: 46px;
   flex-shrink: 0;

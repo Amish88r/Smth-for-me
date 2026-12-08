@@ -172,20 +172,21 @@ ${cfg.ads.head || ''}
     </div>
     <p class="hint" data-t="hint">${R.esc(t.hint)}</p>
 
-    <div class="gallery-sub" id="gallerySection">
-      <h3 class="gal-title" data-t="gallery">${R.esc(t.gallery)}</h3>
-      <div class="gallery" id="gallery"></div>
-    </div>
-
     <div class="card-tools">
       <button type="button" class="tool-btn" id="wishBtn">🎲 <span data-t="nextWish">${R.esc(t.nextWish)}</span></button>
       <div class="sign-wrap">
         <label class="sign-lbl" for="signInput">✍️ <span data-t="signLbl">${R.esc(t.signLbl)}</span></label>
         <div class="sign-row">
           <input type="text" id="signInput" maxlength="42" placeholder="${R.esc(t.signPh)}" autocomplete="off">
+          <button type="button" class="sign-ok" id="signOk">✓ <span data-t="signApply">${R.esc(t.signApply)}</span></button>
           <button type="button" class="sign-clr" id="signClr" title="${R.esc(t.signClear)}" aria-label="${R.esc(t.signClear)}">✕</button>
         </div>
       </div>
+    </div>
+
+    <div class="gallery-sub" id="gallerySection">
+      <h3 class="gal-title" data-t="gallery">${R.esc(t.gallery)}</h3>
+      <div class="gallery" id="gallery"></div>
     </div>
 
     <div class="share-panel">
