@@ -3,7 +3,9 @@
    Запускается автоматически каждый день (см. .github/workflows/build.yml). */
 const fs = require('fs'), path = require('path');
 const Holidays = require('date-holidays');
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
 const R = require('./src/render.js');
+const CARDS = require('./src/cards.js');
 const cfg = require('./config.js');
 const TR = require('./data/translations.js');
 const C = require('./data/countries.js');
@@ -108,6 +110,7 @@ function page(lang, mmdd /* null = главная */) {
   const pageDt = isIndex ? now : new Date(Date.UTC(dayObj.y || Y, +day.slice(0, 2) - 1, +day.slice(3)));
   const wdIdx = pageDt.getUTCDay();
   const PAGE = { lang, date: mmdd, rendered: day, prefix, auto: isIndex && lang === 'ru', site: host, url: cfg.url, names: cfg.name };
+  const ogImg = `${cfg.url}/assets/og/${lang}-0.jpg?${ver}`;
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -121,6 +124,12 @@ ${R.LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).
 <meta property="og:description" content="${R.esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${urlOf(lang)}">
+<meta property="og:image" content="${ogImg}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${ogImg}">
 <link rel="stylesheet" href="${prefix}assets/fonts.css?${ver}">
 <link rel="stylesheet" href="${prefix}assets/style.css?${ver}">
 ${cfg.ads.head || ''}
@@ -234,6 +243,7 @@ ${cfg.ads.head || ''}
 <script>window.PAGE=${JSON.stringify(PAGE)};</script>
 <script src="${prefix}assets/data.js?${ver}"></script>
 <script src="${prefix}assets/render.js?${ver}"></script>
+<script src="${prefix}assets/cards.js?${ver}"></script>
 <script src="${prefix}assets/app.js?${ver}"></script>
 </body>
 </html>
@@ -249,19 +259,72 @@ fs.mkdirSync(path.join(OUT, 'assets/fonts'), { recursive: true });
 const urls = [];
 for (const lang of R.LANGS) { urls.push(page(lang, null)); for (const mmdd of R.ALL) urls.push(page(lang, mmdd)); }
 
-/* ---------- 5. Общие файлы ---------- */
+/* ---------- 5. Общие файлы и картинки открыток (OpenGraph для Telegram / WhatsApp / MAX) ---------- */
 fs.writeFileSync(path.join(OUT, 'assets/data.js'), 'window.DATA=' + JSON.stringify(DATA) + ';');
-for (const f of ['render.js', 'app.js', 'style.css']) fs.copyFileSync(path.join(__dirname, 'src', f), path.join(OUT, 'assets', f));
+for (const f of ['render.js', 'cards.js', 'app.js', 'style.css']) fs.copyFileSync(path.join(__dirname, 'src', f), path.join(OUT, 'assets', f));
 const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+FEFF,U+FFFD';
 const CYR = 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116';
 let css = '';
 for (const [fam, pkg, weights] of [['Lobster', 'lobster', [400]], ['Caveat', 'caveat', [700]], ['Nunito', 'nunito', [600, 800, 900]]])
   for (const w of weights) for (const [sub, range] of [['cyrillic', CYR], ['latin', LATIN]]) {
     const f = `${pkg}-${sub}-${w}-normal.woff2`;
-    fs.copyFileSync(path.join(__dirname, 'node_modules/@fontsource', pkg, 'files', f), path.join(OUT, 'assets/fonts', f));
+    const srcPath = path.join(__dirname, 'node_modules/@fontsource', pkg, 'files', f);
+    fs.copyFileSync(srcPath, path.join(OUT, 'assets/fonts', f));
+    GlobalFonts.registerFromPath(srcPath, fam);
     css += `@font-face{font-family:${fam};font-style:normal;font-weight:${w};font-display:swap;src:url(fonts/${f}) format("woff2");unicode-range:${range}}\n`;
   }
 fs.writeFileSync(path.join(OUT, 'assets/fonts.css'), css);
+
+// Рендерим реальные JPEG-открытки (1080×1080) для каждого из 12 дизайнов, чтобы мессенджеры показывали большую картинку!
+const ogDir = path.join(OUT, 'assets/og');
+fs.mkdirSync(ogDir, { recursive: true });
+const ogCanvas = createCanvas(1080, 1080);
+const baseSeed = Y * 1000 + now.getUTCMonth() * 40 + now.getUTCDate();
+const todayDayInfo = days[todayKey] || { h: [] };
+for (const lang of R.LANGS) {
+  const t = R.T[lang];
+  const badge = R.fmtDate(lang, todayKey);
+  const special = todayDayInfo.g && todayDayInfo.g[lang];
+  const dayTitle = special || t.week[now.getUTCDay()];
+  const shareDir = path.join(OUT, lang === 'ru' ? 'c' : `${lang}/c`);
+  fs.mkdirSync(shareDir, { recursive: true });
+
+  CARDS.TPL.forEach((tpl, i) => {
+    const wish = t.wishes[(i + now.getUTCDate()) % t.wishes.length];
+    const tt = i % 2 && !special ? t.morning : dayTitle;
+    CARDS.drawCardToCanvas(ogCanvas, tpl, tt, wish, baseSeed * 13 + i * 7, badge, '', host);
+    const buf = ogCanvas.toBuffer('image/jpeg', 90);
+    fs.writeFileSync(path.join(ogDir, `${lang}-${i}.jpg`), buf);
+
+    const cardUrl = `${cfg.url}/${lang === 'ru' ? '' : lang + '/'}c/${i}.html`;
+    const imgUrl = `${cfg.url}/assets/og/${lang}-${i}.jpg?${ver}`;
+    const targetRel = `../index.html#c=${i}`;
+    const shareHtml = `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+<meta charset="UTF-8">
+<title>${R.esc('🌹 ' + tt + ' — ' + cfg.name[lang])}</title>
+<meta name="description" content="${R.esc(wish)}">
+<meta property="og:title" content="${R.esc('🌹 ' + tt)}">
+<meta property="og:description" content="${R.esc(wish)}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="${cardUrl}">
+<meta property="og:image" content="${imgUrl}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1080">
+<meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${imgUrl}">
+<meta http-equiv="refresh" content="0;url=${targetRel}">
+<script>location.replace(${JSON.stringify(targetRel)});</script>
+</head>
+<body style="font-family:sans-serif;text-align:center;padding:40px;background:#f6f2eb">
+<p><a href="${targetRel}">${R.esc(cfg.name[lang])} →</a></p>
+</body>
+</html>`;
+    fs.writeFileSync(path.join(shareDir, `${i}.html`), shareHtml);
+  });
+}
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.map(u => `<url><loc>${u}</loc></url>`).join('\n') + '\n</urlset>\n');
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${cfg.url}/sitemap.xml\n`);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
