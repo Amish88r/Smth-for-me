@@ -140,7 +140,7 @@
 
   // Ссылка на страницу-превью именно выбранной открытки (с большим og:image этой открытки!)
   function shareUrl() {
-    return P.url + '/' + (lang === 'ru' ? '' : lang + '/') + 'c/' + sel + '.html';
+    return P.url + '/' + (lang === 'ru' ? '' : lang + '/') + 'card/' + sel + '.html';
   }
 
   function greetingBody() {
@@ -242,8 +242,9 @@
     }
   }
 
-  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
-    (navigator.maxTouchPoints > 1 && /MacIntel/.test(navigator.platform || ''));
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /MacIntel/.test(navigator.platform || ''));
+  const isMobile = /Android|Mobile/i.test(ua) || isIOS;
 
   function canNativeShareFile() {
     try {
@@ -257,11 +258,16 @@
     const k = a.dataset.m;
     if (k !== 'email' && canNativeShareFile()) {
       e.preventDefault();
-      navigator.share({
-        files: [currentFile],
-        title: titles[sel],
-        text: fullShareMessage(),
-      }).then(() => showToast(T[lang].toastShared)).catch(err => {
+      // На iOS Telegram Share Extension теряет картинку, если одновременно передать files + text со ссылкой.
+      // Поэтому для Telegram на iPhone передаём чистый файл-картинку (а текст копируем в буфер),
+      // а для WhatsApp / MAX / Android передаём сразу картинку + текст!
+      const payload = (k === 'telegram' && isIOS)
+        ? { files: [currentFile] }
+        : { files: [currentFile], title: titles[sel], text: fullShareMessage() };
+      if (k === 'telegram' && isIOS && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullShareMessage()).catch(() => { });
+      }
+      navigator.share(payload).then(() => showToast(T[lang].toastShared)).catch(err => {
         if (!err || err.name !== 'AbortError') window.open(a.href, '_blank', 'noopener');
       });
       return;

@@ -126,6 +126,7 @@ ${R.LANGS.map(l => `<link rel="alternate" hreflang="${l}" href="${urlOf(l)}">`).
 <meta property="og:type" content="website">
 <meta property="og:url" content="${urlOf(lang)}">
 <meta property="og:image" content="${ogImg}">
+<meta property="og:image:secure_url" content="${ogImg}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1080">
 <meta property="og:image:height" content="1080">
@@ -287,7 +288,7 @@ for (const lang of R.LANGS) {
   const badge = R.fmtDate(lang, todayKey);
   const special = todayDayInfo.g && todayDayInfo.g[lang];
   const dayTitle = special || t.week[now.getUTCDay()];
-  const shareDir = path.join(OUT, lang === 'ru' ? 'c' : `${lang}/c`);
+  const shareDir = path.join(OUT, lang === 'ru' ? 'card' : `${lang}/card`);
   fs.mkdirSync(shareDir, { recursive: true });
 
   const ogPool = (special && WISHES[lang].holiday) ? WISHES[lang].holiday : WISHES[lang].general;
@@ -298,30 +299,36 @@ for (const lang of R.LANGS) {
     const buf = ogCanvas.toBuffer('image/jpeg', 90);
     fs.writeFileSync(path.join(ogDir, `${lang}-${i}.jpg`), buf);
 
-    const cardUrl = `${cfg.url}/${lang === 'ru' ? '' : lang + '/'}c/${i}.html`;
+    const cardUrl = `${cfg.url}/${lang === 'ru' ? '' : lang + '/'}card/${i}.html`;
     const imgUrl = `${cfg.url}/assets/og/${lang}-${i}.jpg?${ver}`;
     const targetRel = `../index.html#c=${i}`;
+    // Без meta-refresh! Так бот Telegram/WhatsApp/MAX не уходит редиректом и всегда показывает большую картинку og:image,
+    // а живых пользователей JS мгновенно переводит на сайт с выбранной открыткой.
     const shareHtml = `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
 <meta charset="UTF-8">
 <title>${R.esc('🌹 ' + tt + ' — ' + cfg.name[lang])}</title>
 <meta name="description" content="${R.esc(wish)}">
+<meta property="og:site_name" content="${R.esc(cfg.name[lang])}">
 <meta property="og:title" content="${R.esc('🌹 ' + tt)}">
 <meta property="og:description" content="${R.esc(wish)}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:url" content="${cardUrl}">
 <meta property="og:image" content="${imgUrl}">
+<meta property="og:image:secure_url" content="${imgUrl}">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1080">
 <meta property="og:image:height" content="1080">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${R.esc('🌹 ' + tt)}">
+<meta name="twitter:description" content="${R.esc(wish)}">
 <meta name="twitter:image" content="${imgUrl}">
-<meta http-equiv="refresh" content="0;url=${targetRel}">
 <script>location.replace(${JSON.stringify(targetRel)});</script>
 </head>
 <body style="font-family:sans-serif;text-align:center;padding:40px;background:#f6f2eb">
-<p><a href="${targetRel}">${R.esc(cfg.name[lang])} →</a></p>
+<p><img src="${imgUrl}" alt="${R.esc(tt)}" style="max-width:420px;width:100%;border-radius:16px"></p>
+<p><a href="${targetRel}" style="font-size:20px;font-weight:bold;color:#b52d50">${R.esc(cfg.name[lang])} →</a></p>
 </body>
 </html>`;
     fs.writeFileSync(path.join(shareDir, `${i}.html`), shareHtml);
